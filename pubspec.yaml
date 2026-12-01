@@ -1,0 +1,51 @@
+name: meteo_toboo
+description: "Météo Toboo : la météo présentée par un singe 3D"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+
+  # État
+  flutter_riverpod: ^3.5.0
+  # Open-Meteo (forecast + geocoding)
+  http: ^1.6.0
+  # Position et nom de la ville détectée
+  geolocator: ^14.1.2
+  geocoding: ^5.0.1
+  # Voix de Toboo
+  flutter_tts: ^4.2.5
+  # GLB animé (model-viewer embarqué, lecture des clips par nom)
+  flutter_3d_controller: ^2.3.0
+  # Cache hors ligne, historique, réglages
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/models/
+    # Rendus 3D de l'interface (tools/blender/render_ui_assets.py)
+    - assets/ui/
+
+  fonts:
+    - family: Fredoka
+      fonts:
+        # Police variable : l'épaisseur vient de FontVariation('wght').
+        # Déclarée en 700 pour éviter un faux gras ajouté par le moteur.
+        - asset: assets/fonts/Fredoka-Variable.ttf
+          weight: 700
+    - family: VarelaRound
+      fonts:
+        - asset: assets/fonts/VarelaRound-Regular.ttf

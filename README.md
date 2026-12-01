@@ -1,0 +1,148 @@
+# Météo Toboo
+
+Appli Android de météo pour les enfants et la famille. **Toboo**, un singe
+cartoon en 3D, présente la météo à voix haute, avec une animation adaptée au
+temps qu'il fait.
+
+- Au lancement : Toboo saute, fait coucou et dit bonjour. Pendant ce temps,
+  l'appli trouve ta position et récupère la météo.
+- Météo du jour : ville, température, grosse icône, vent, probabilité de pluie.
+  Toboo parle (`talk`), puis mime la météo (`sun`, `cloud`, `rain`, `cold`).
+- 7 jours : touche un jour, Toboo l'annonce.
+- Carte de France : la France stylisée en orange avec la météo de 10 grandes
+  villes (un seul appel Open-Meteo). Touche une ville, Toboo te dit le temps
+  qu'il y fait. Une épingle montre ta ville.
+- Recherche de ville avec historique, réglages de la voix, du volume, de l'unité
+  et de la position.
+- Hors ligne : la dernière météo reste affichée.
+
+Données : [Open-Meteo](https://open-meteo.com) (gratuit, sans clé d'API).
+
+## Look « bulletin météo télé »
+
+Les éléments visuels sont de vrais rendus 3D faits dans Blender
+(`assets/ui/`) : nuages volumineux, soleil, gouttes, flocons, éclair, lune,
+logo en relief doré, carte de France en relief, portrait et silhouette du
+singe. L'interface les anime (rayons qui tournent, nuages qui flottent,
+pluie et neige qui tombent, éclair qui clignote). Autour : titres en capitales
+arrondies contourées, panneaux brillants avec ombre « sticker », ciel pailleté
+façon plateau télé, transitions en soleil et en carton qui se retourne. Tout
+est original : aucun logo ni nom de chaîne.
+
+| Intro | Soleil | Carte | 7 jours | Nuit | Neige | Orage |
+|---|---|---|---|---|---|---|
+| ![](docs/captures/intro.png) | ![](docs/captures/soleil.png) | ![](docs/captures/carte.png) | ![](docs/captures/7jours.png) | ![](docs/captures/nuit.png) | ![](docs/captures/neige.png) | ![](docs/captures/orage.png) |
+
+(Captures des tests de rendu : la WebView n'existant pas en test, le singe y
+apparaît via son rendu fixe ; dans l'appli, c'est le modèle 3D animé.)
+
+Pour régénérer les rendus (après avoir changé le singe, par exemple) :
+
+```powershell
+& "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" --background --factory-startup --python tools/blender/render_ui_assets.py -- --out assets/ui --monkey build/singe_perso/perso.blend --icons android/app/src/main/res
+```
+
+Le script écrit aussi `lib/core/france_3d_layout.dart` (projection de la carte
+en relief, pour placer les villes).
+
+## Lancer le projet
+
+Prérequis : Flutter 3.50 ou plus récent (Dart 3.14), Android SDK (API 36), JDK 17 ou plus.
+
+```powershell
+flutter pub get
+flutter run
+```
+
+(téléphone branché en débogage USB, ou émulateur Android)
+
+## Générer et installer l'APK
+
+```powershell
+flutter build apk --release
+```
+
+L'APK est dans `build/app/outputs/flutter-apk/app-release.apk`. Pour l'installer
+sur un téléphone branché :
+
+```powershell
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+Tu peux aussi copier le fichier sur le téléphone et l'ouvrir (autoriser
+« Installer des applis inconnues »). `flutter build apk --split-per-abi` produit
+des APK plus légers, un par type de processeur.
+
+**Signature** : sans configuration, l'APK release est signé avec la clé de debug.
+Ça suffit pour l'installer, pas pour le Play Store. Pour une vraie clé :
+
+```powershell
+keytool -genkey -v -keystore $env:USERPROFILE\toboo.jks -keyalg RSA -keysize 2048 -validity 10000 -alias toboo
+```
+
+puis crée `android/key.properties` (ignoré par git) :
+
+```
+storeFile=C:/Users/<toi>/toboo.jks
+storePassword=...
+keyAlias=toboo
+keyPassword=...
+```
+
+## Permissions Android
+
+Déclarées dans [`android/app/src/main/AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml) :
+
+| Permission               | Pourquoi                                                    |
+|--------------------------|-------------------------------------------------------------|
+| `INTERNET`               | météo et géocodage Open-Meteo, serveur local du singe 3D     |
+| `ACCESS_COARSE_LOCATION` | trouver la ville (une position approximative suffit)         |
+| `ACCESS_FINE_LOCATION`   | proposée par Android avec la précédente, jamais obligatoire  |
+
+Le manifeste déclare aussi :
+
+- une requête `TTS_SERVICE`, pour trouver le moteur de synthèse vocale (Android 11+) ;
+- `network_security_config.xml` : HTTPS obligatoire partout sauf `127.0.0.1`,
+  où le visualiseur 3D sert model-viewer et le GLB à sa WebView ;
+- l'orientation portrait et le nom affiché « Météo Toboo ».
+
+Si la position est refusée, l'appli reprend la dernière ville choisie, ou
+propose la recherche.
+
+## Le singe 3D
+
+`assets/models/singe.glb` (tenue normale) et `singe_froid.glb` (bonnet et
+écharpe, utilisé à 6 °C ou moins, ou quand il neige). Clips : `idle`, `talk`,
+`wave`, `jump`, `sun`, `cold`, `rain`, `cloud`. Un clip manquant est remplacé
+par `idle`. Si le GLB ne charge pas, un Toboo 2D prend le relais.
+
+Les GLB actuels viennent du modèle de l'utilisateur, allégé, rhabillé (t-shirt
+jaune, short en jean), riggé et animé par `tools/blender/rig_perso.py`. Le
+singe d'origine, entièrement procédural, se régénère avec
+`tools/blender/build_toboo.py`. Les deux méthodes, ainsi que le rig d'un autre
+modèle, sont décrites dans [`docs/GUIDE_RIG.md`](docs/GUIDE_RIG.md).
+
+## Architecture
+
+```
+lib/
+  core/     thème, couleurs, polices, constantes, dates en français
+  data/     client Open-Meteo, modèles, cache local, position, voix (TTS)
+  domain/   correspondance WMO → météo (weather_mapping.dart), phrases de Toboo,
+            contrôleurs Riverpod (météo, réglages, metteur en scène du singe)
+  ui/       écrans (intro, accueil, recherche, réglages), singe 3D, décors animés,
+            style télé (tv_style.dart), carte de France (france_map.dart)
+tools/blender/rig_perso.py     rig et animations du modèle fourni (GLB actuels)
+tools/blender/render_ui_assets.py  rendus 3D de l'interface (assets/ui/)
+tools/blender/build_toboo.py   singe procédural d'origine (modèle, rig, animations)
+test/       correspondance des 6 cas météo, phrases, cache, unités
+```
+
+Tests : `flutter test` ; analyse : `flutter analyze`.
+
+## Crédits
+
+- Météo : Open-Meteo.com, données sous licence CC BY 4.0
+- Polices : Fredoka et Varela Round, SIL Open Font License (`assets/fonts/OFL-*.txt`)
+- Rendu 3D : model-viewer (Apache 2.0), via `flutter_3d_controller`
+- Toboo est un personnage original créé pour ce projet.

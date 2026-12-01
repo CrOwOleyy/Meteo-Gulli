@@ -49,3 +49,6 @@ app.*.map.json
 
 # Blender
 *.blend1
+
+# Sorties de build Android (rapports AGP)
+/android/build/

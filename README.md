@@ -73,6 +73,12 @@ Tu peux aussi copier le fichier sur le téléphone et l'ouvrir (autoriser
 « Installer des applis inconnues »). `flutter build apk --split-per-abi` produit
 des APK plus légers, un par type de processeur.
 
+**Intégration continue** : à chaque push sur `main`, GitHub Actions
+(`.github/workflows/build-apk.yml`) lance l'analyse, les tests, puis compile
+l'APK release. Il se télécharge dans l'onglet *Actions* du dépôt, rubrique
+*Artifacts* du build (gardé 30 jours). On peut aussi relancer un build à la
+main avec *Run workflow*.
+
 **Signature** : sans configuration, l'APK release est signé avec la clé de debug.
 Ça suffit pour l'installer, pas pour le Play Store. Pour une vraie clé :
 

@@ -1,6 +1,7 @@
 name: Build APK
 
-# Compile l'APK release à chaque push sur main (et à la demande).
+# Compile l'APK release à chaque push sur main (et à la demande), puis le
+# publie dans la release « latest » : lien de téléchargement fixe.
 on:
   push:
     branches: [main]
@@ -15,13 +16,15 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write # créer la release et son tag
 
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Installer Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -51,12 +54,28 @@ jobs:
         run: flutter test
 
       - name: Build APK release
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk meteo-toboo.apk
 
-      - name: Publier l'APK
-        uses: actions/upload-artifact@v4
+      # Historique par commit (zip, gardé 30 jours).
+      - name: Publier l'artefact
+        uses: actions/upload-artifact@v7
         with:
           name: meteo-toboo-${{ github.sha }}
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: meteo-toboo.apk
           if-no-files-found: error
           retention-days: 30
+
+      # Release « latest » recréée à chaque build : le .apk se télécharge
+      # directement, sans zip, toujours à la même adresse.
+      - name: Publier la release latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest meteo-toboo.apk \
+            --target "$GITHUB_SHA" \
+            --title "Météo Toboo, dernier build" \
+            --notes "APK compilé automatiquement depuis le commit ${GITHUB_SHA::7}." \
+            --latest

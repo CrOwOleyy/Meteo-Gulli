@@ -75,9 +75,12 @@ des APK plus légers, un par type de processeur.
 
 **Intégration continue** : à chaque push sur `main`, GitHub Actions
 (`.github/workflows/build-apk.yml`) lance l'analyse, les tests, puis compile
-l'APK release. Il se télécharge dans l'onglet *Actions* du dépôt, rubrique
-*Artifacts* du build (gardé 30 jours). On peut aussi relancer un build à la
-main avec *Run workflow*.
+l'APK release et le publie dans la release « latest ». Le dernier APK se
+télécharge toujours au même lien :
+[meteo-toboo.apk](https://github.com/CrOwOleyy/Meteo-Gulli/releases/download/latest/meteo-toboo.apk)
+(ou page *Releases* du dépôt). Chaque build garde aussi une copie zippée dans
+l'onglet *Actions*, rubrique *Artifacts* (30 jours). On peut relancer un
+build à la main avec *Run workflow*.
 
 **Signature** : sans configuration, l'APK release est signé avec la clé de debug.
 Ça suffit pour l'installer, pas pour le Play Store. Pour une vraie clé :

@@ -18,22 +18,45 @@ class OpenMeteoClient {
   final http.Client _http;
 
   Future<WeatherReport> fetchReport(City city) async {
+    final lat = city.latitude.toStringAsFixed(4), lon = city.longitude.toStringAsFixed(4);
     final uri = Uri.parse(AppConstants.forecastUrl).replace(queryParameters: {
-      'latitude': city.latitude.toStringAsFixed(4),
-      'longitude': city.longitude.toStringAsFixed(4),
+      'latitude': lat,
+      'longitude': lon,
       'current': 'temperature_2m,apparent_temperature,is_day,weather_code,wind_speed_10m',
       'daily': 'weather_code,temperature_2m_max,temperature_2m_min,'
-          'precipitation_probability_max,wind_speed_10m_max',
-      'hourly': 'temperature_2m,weather_code,precipitation_probability,is_day',
+          'precipitation_probability_max,wind_speed_10m_max,'
+          'sunrise,sunset,daylight_duration,uv_index_max',
+      'hourly': 'temperature_2m,weather_code,precipitation_probability,is_day,'
+          'apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,'
+          'wind_gusts_10m,pressure_msl,visibility,uv_index,cloud_cover,precipitation',
       'timezone': 'auto',
       'forecast_days': '${AppConstants.forecastDays}',
       'wind_speed_unit': 'kmh',
     });
+    // Qualité de l'air : API à part, facultative (le bulletin s'affiche sans).
+    final air = _airQuality(lat, lon);
     final json = await _getJson(uri);
+    final WeatherReport report;
     try {
-      return WeatherReport.fromOpenMeteo(city, json, DateTime.now());
+      report = WeatherReport.fromOpenMeteo(city, json, DateTime.now());
     } catch (e) {
       throw AppFailure(FailureKind.server, 'Réponse inattendue : $e');
+    }
+    return report.withAirQuality(await air);
+  }
+
+  Future<Map<String, dynamic>?> _airQuality(String lat, String lon) async {
+    final uri = Uri.parse(AppConstants.airQualityUrl).replace(queryParameters: {
+      'latitude': lat,
+      'longitude': lon,
+      'hourly': 'european_aqi',
+      'timezone': 'auto',
+      'forecast_days': '${AppConstants.forecastDays}',
+    });
+    try {
+      return await _getJson(uri);
+    } on AppFailure {
+      return null;
     }
   }
 

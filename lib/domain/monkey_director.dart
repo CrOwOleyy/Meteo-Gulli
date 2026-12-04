@@ -80,6 +80,9 @@ class MonkeyDirector extends Notifier<MonkeyState> {
   bool _introStarted = false;
   bool _greeted = false;
 
+  /// Appli cachée (écran d'accueil du téléphone, autre appli) : Toboo se tait.
+  bool _hidden = false;
+
   String? _presentedKey;
   int _failureVersion = -1;
   String? _lastText;
@@ -177,7 +180,7 @@ class MonkeyDirector extends Notifier<MonkeyState> {
     }
     if (id != _utterance) return;
     final s = ref.read(settingsProvider);
-    if (!s.voiceEnabled) {
+    if (!s.voiceEnabled || _hidden) {
       _finishSpeech();
       return;
     }
@@ -232,6 +235,14 @@ class MonkeyDirector extends Notifier<MonkeyState> {
     if (state.speaking) state = state.copyWith(speaking: false);
     await _speech.stop();
     _refresh();
+  }
+
+  /// La voix ne sort que quand l'appli est à l'écran : elle se coupe dès
+  /// qu'on la quitte et ne reprend pas toute seule au retour.
+  void setVisible(bool visible) {
+    if (_hidden == !visible) return;
+    _hidden = !visible;
+    if (_hidden) stopVoice();
   }
 
   /// Rejoue la dernière réplique (bouton « relancer la voix »).
@@ -290,7 +301,11 @@ class MonkeyDirector extends Notifier<MonkeyState> {
     say(phrases.cityFlash(c.city.name, look, c.temperature, unit), mood: look.clip);
   }
 
-  void introduceMap() => say(phrases.mapIntro());
+  void introduceMap({bool france = true, String? inCountry}) =>
+      say(phrases.mapIntro(france: france, inCountry: inCountry));
+
+  /// Toboo explique une case de la fiche détaillée.
+  void explain(String text) => say(text);
 
   /// Essai de la voix depuis les réglages.
   void testVoice() => say(phrases.voiceTest());

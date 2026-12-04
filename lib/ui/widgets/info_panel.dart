@@ -6,6 +6,7 @@ import '../../data/failures.dart';
 import '../../data/models/settings.dart';
 import '../../domain/units.dart';
 import '../../domain/weather_controller.dart';
+import '../../domain/weather_details.dart';
 import '../../domain/weather_mapping.dart';
 import 'common.dart';
 import 'tv_style.dart';
@@ -152,6 +153,9 @@ class InfoPanel extends StatelessWidget {
             children: [
               _mini(Icons.air_rounded, Units.wind(isToday ? now.windSpeed : day.windSpeedMax)),
               _mini(Icons.umbrella_rounded, '${(isToday ? report.rainChanceToday : day.precipitationProbability) ?? 0} %'),
+              if (isToday && report.hourAt(now.time)?.humidity != null)
+                _mini(Icons.water_drop_rounded, '${report.hourAt(now.time)!.humidity} %'),
+              if (day?.sunset != null) _mini(Icons.wb_twilight_rounded, WeatherDetails.clock(day!.sunset!)),
             ],
           ),
           const SizedBox(height: 4),

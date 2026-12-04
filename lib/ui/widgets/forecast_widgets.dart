@@ -87,7 +87,8 @@ class HomeTabs extends StatelessWidget {
 
 /// Toute la journée heure par heure. Pour aujourd'hui, le carrousel s'ouvre
 /// sur l'heure actuelle et les heures passées sont estompées. Toucher une
-/// heure la fait annoncer par Toboo.
+/// heure la choisit et la fait annoncer par Toboo ; le bouton « + d'infos »
+/// (ou un appui long sur une heure) ouvre la fiche détaillée.
 class HourlyStrip extends StatefulWidget {
   const HourlyStrip({
     super.key,
@@ -95,12 +96,14 @@ class HourlyStrip extends StatefulWidget {
     required this.dayIndex,
     required this.unit,
     required this.onTap,
+    required this.onDetails,
   });
 
   final WeatherReport report;
   final int dayIndex;
   final TempUnit unit;
   final ValueChanged<HourlyForecast> onTap;
+  final ValueChanged<HourlyForecast> onDetails;
 
   @override
   State<HourlyStrip> createState() => _HourlyStripState();
@@ -110,6 +113,9 @@ class _HourlyStripState extends State<HourlyStrip> {
   static const _extent = 84.0; // carte (76) + espace (8)
   late final List<HourlyForecast> _hours = widget.report.hoursOf(widget.dayIndex);
   late final int _nowIndex = _currentIndex();
+
+  /// Heure choisie : maintenant pour aujourd'hui, midi pour les autres jours.
+  late int _selected = _nowIndex >= 0 ? _nowIndex : _hours.indexWhere((h) => h.time.hour == 12);
   late final ScrollController _scroll = ScrollController(
     initialScrollOffset: _extent * (widget.dayIndex == 0 ? (_nowIndex - 1).clamp(0, 23) : 6),
   );
@@ -134,7 +140,7 @@ class _HourlyStripState extends State<HourlyStrip> {
         child: Text("Pas encore d'heures pour ce jour.", style: AppText.body(14, color: Colors.white)),
       );
     }
-    return ListView.builder(
+    final list = ListView.builder(
       controller: _scroll,
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.only(bottom: 6),
@@ -144,38 +150,46 @@ class _HourlyStripState extends State<HourlyStrip> {
         final h = _hours[i];
         final look = WeatherMapping.of(h.weatherCode, isDay: h.isDay, temperature: h.temperature);
         final isNow = i == _nowIndex;
+        final isSelected = i == _selected;
         final past = _nowIndex >= 0 && i < _nowIndex;
         final rain = h.precipitationProbability ?? 0;
         return Padding(
           padding: const EdgeInsets.only(right: 8),
           child: Semantics(
             button: true,
+            selected: isSelected,
             label: '${h.time.hour} heures, ${look.label}, ${Units.temp(h.temperature, widget.unit)}',
             child: Opacity(
-              opacity: past ? 0.55 : 1,
-              child: Bouncy(
-                onTap: () => widget.onTap(h),
-                child: WhiteCard(
-                  color: isNow ? const Color(0xFFFFF1A8) : Colors.white,
-                  border: isNow ? AppColors.sunOrange : null,
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(isNow ? 'MAINT.' : '${h.time.hour}H', style: AppText.title(14, color: AppColors.navy)),
-                      WeatherIcon(look.icon, size: 36, animated: isNow),
-                      TvText(Units.temp(h.temperature, widget.unit), size: 17, outlineWidth: 3.5, shadow: false),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.water_drop_rounded, size: 11, color: rain >= 20 ? AppColors.panelBlue : AppColors.inkSoft),
-                          Text(
-                            '$rain %',
-                            style: AppText.title(11, color: rain >= 20 ? AppColors.panelBlue : AppColors.inkSoft, weight: 600),
-                          ),
-                        ],
-                      ),
-                    ],
+              opacity: past && !isSelected ? 0.55 : 1,
+              child: GestureDetector(
+                onLongPress: () => widget.onDetails(h),
+                child: Bouncy(
+                  onTap: () {
+                    setState(() => _selected = i);
+                    widget.onTap(h);
+                  },
+                  child: WhiteCard(
+                    color: isSelected ? const Color(0xFFFFF1A8) : Colors.white,
+                    border: isSelected ? AppColors.sunOrange : null,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(isNow ? 'MAINT.' : '${h.time.hour}H', style: AppText.title(14, color: AppColors.navy)),
+                        WeatherIcon(look.icon, size: 36, animated: isSelected),
+                        TvText(Units.temp(h.temperature, widget.unit), size: 17, outlineWidth: 3.5, shadow: false),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.water_drop_rounded, size: 11, color: rain >= 20 ? AppColors.panelBlue : AppColors.inkSoft),
+                            Text(
+                              '$rain %',
+                              style: AppText.title(11, color: rain >= 20 ? AppColors.panelBlue : AppColors.inkSoft, weight: 600),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -183,6 +197,57 @@ class _HourlyStripState extends State<HourlyStrip> {
           ),
         );
       },
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: _DetailsButton(onTap: () => widget.onDetails(_hours[_selected < 0 ? 0 : _selected])),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: list),
+      ],
+    );
+  }
+}
+
+/// Bouton doré « + d'infos » toujours visible à gauche des heures.
+class _DetailsButton extends StatelessWidget {
+  const _DetailsButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: "Plus d'infos sur la météo",
+      child: Bouncy(
+        onTap: onTap,
+        child: GlossyPanel(
+          colors: const [AppColors.goldTop, AppColors.goldBottom],
+          radius: 20,
+          borderWidth: 3,
+          shadowDepth: 4,
+          gloss: 0.4,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: SizedBox(
+            width: 54,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.add_circle_rounded, color: AppColors.navy, size: 28),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text("D'INFOS", style: AppText.title(14, color: AppColors.navy)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

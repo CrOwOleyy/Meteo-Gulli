@@ -3,18 +3,22 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/france_geo.dart';
 import '../../core/theme.dart';
 import '../../data/failures.dart';
 import '../../data/home_widget_channel.dart';
 import '../../data/models/map_weather.dart';
 import '../../data/models/weather.dart';
 import '../../data/providers.dart';
+import '../../domain/map_controller.dart';
 import '../../domain/monkey_director.dart';
+import '../../domain/phrases/country_lines.dart';
 import '../../domain/settings_controller.dart';
 import '../../domain/weather_controller.dart';
 import '../../domain/weather_mapping.dart';
 import '../../domain/widget_snapshot.dart';
 import '../widgets/common.dart';
+import '../widgets/details_sheet.dart';
 import '../widgets/forecast_widgets.dart';
 import '../widgets/france_map.dart';
 import '../widgets/info_panel.dart';
@@ -46,6 +50,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _reactedVersion = -1;
   String? _mapCity;
   Timer? _introFallback;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
@@ -58,6 +63,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (ref.read(monkeyProvider).modelReady) _startIntro();
     });
     _introFallback = Timer(const Duration(seconds: 8), _startIntro);
+    // Toboo ne parle que quand l'appli est visible.
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (s) => ref.read(monkeyProvider.notifier).setVisible(
+            s == AppLifecycleState.resumed || s == AppLifecycleState.inactive,
+          ),
+    );
   }
 
   void _startIntro() {
@@ -67,6 +78,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _introFallback?.cancel();
     super.dispose();
   }
@@ -119,7 +131,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _onTab(int i) {
     if (i == _tab) return;
     setState(() => _tab = i);
-    if (i == 2) ref.read(monkeyProvider.notifier).introduceMap();
+    if (i == 2) _introduceMap();
+  }
+
+  /// Toboo présente la carte de France ou celle du pays de la ville.
+  void _introduceMap() {
+    final key = mapKeyOf(ref.read(weatherProvider).report?.city);
+    final plan = ref.read(mapPlanProvider(key)).value;
+    final code = plan?.code ?? key.code;
+    final france = plan?.isFrance ?? (code == 'FR' || (code == null && FranceGeo.contains(key.lat, key.lon)));
+    ref.read(monkeyProvider.notifier).introduceMap(
+          france: france,
+          inCountry: france || code == null ? null : countryLines[code]?.inCountry,
+        );
   }
 
   void _onDayTap(int index) {
@@ -137,6 +161,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _onHourTap(HourlyForecast hour) {
     final report = ref.read(weatherProvider).report;
     if (report != null) ref.read(monkeyProvider.notifier).announceHour(report, hour);
+  }
+
+  /// Fiche détaillée d'une heure : humidité, vent, soleil, UV, air...
+  void _openDetails(HourlyForecast hour) {
+    final ws = ref.read(weatherProvider);
+    final report = ws.report;
+    if (report == null) return;
+    final day = report.days.isEmpty ? 0 : ws.selectedDay.clamp(0, report.days.length - 1);
+    showDetailsSheet(
+      context,
+      report: report,
+      dayIndex: day,
+      hour: hour,
+      unit: ref.read(settingsProvider).unit,
+      onExplain: ref.read(monkeyProvider.notifier).explain,
+    );
   }
 
   @override
@@ -167,7 +207,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     final Widget leftPanel = _tab == 2
-        ? FranceMapPanel(key: const ValueKey('map'), selected: _mapCity, onCity: _onMapCity, home: report?.city)
+        ? MapPanel(key: const ValueKey('map'), selected: _mapCity, onCity: _onMapCity, city: report?.city)
         : InfoPanel(
             key: const ValueKey('info'),
             state: ws,
@@ -179,9 +219,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final Widget bottom = switch (_tab) {
       _ when report == null && _tab != 2 => const SizedBox.shrink(),
-      0 => HourlyStrip(key: ValueKey('hours-${report!.key}-$index'), report: report, dayIndex: index, unit: unit, onTap: _onHourTap),
+      0 => HourlyStrip(
+          key: ValueKey('hours-${report!.key}-$index'),
+          report: report,
+          dayIndex: index,
+          unit: unit,
+          onTap: _onHourTap,
+          onDetails: _openDetails,
+        ),
       1 => ForecastStrip(key: const ValueKey('week'), report: report!, selected: index, unit: unit, onTap: _onDayTap),
-      _ => MapCityStrip(key: const ValueKey('cities'), selected: _mapCity, onCity: _onMapCity),
+      _ => MapCityStrip(key: const ValueKey('cities'), selected: _mapCity, onCity: _onMapCity, city: report?.city),
     };
 
     return Scaffold(

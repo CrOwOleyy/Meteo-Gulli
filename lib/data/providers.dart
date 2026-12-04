@@ -49,6 +49,6 @@ class WeatherRepository {
 
   Future<List<City>> search(String query) => _client.searchCities(query);
 
-  /// Carte de France : météo du moment des grandes villes.
-  Future<List<CityWeatherNow>> franceNow() => _client.fetchMany(FranceGeo.cities);
+  /// Carte : météo du moment des villes affichées.
+  Future<List<CityWeatherNow>> citiesNow(List<MapCity> cities) => _client.fetchMany(cities);
 }

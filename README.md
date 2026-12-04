@@ -10,7 +10,12 @@ temps qu'il fait.
   probabilité de pluie. Toboo parle (`talk`), puis mime la météo (`sun`,
   `cloud`, `rain`, `cold`).
 - Heures : les 24 heures de la journée choisie, ouvertes sur l'heure actuelle.
-  Touche une heure, Toboo l'annonce.
+  Touche une heure, Toboo l'annonce. Le bouton doré « + d'infos » (ou un appui
+  long sur une heure) ouvre « La météo en détail » : ressenti, humidité, vent
+  et sa direction, pression, lever et coucher du soleil, indice UV,
+  visibilité, qualité de l'air, pluie et nuages, chaque case avec son dessin.
+  Touche une case, Toboo l'explique avec des mots d'enfant. L'humidité et
+  l'heure du coucher du soleil sont aussi dans le panneau bleu.
 - 7 jours : touche un jour, Toboo l'annonce.
 - Répliques : 70 par type de temps (soleil, nuages, pluie, neige, orage, nuit,
   froid sec) dans `lib/domain/phrases/`, tirées sans répétition. Pour une ville
@@ -26,14 +31,20 @@ temps qu'il fait.
   jour à chaque ouverture de l'appli et toutes les heures en arrière-plan
   (WorkManager, ville et unité de l'appli). Les icônes des widgets se
   régénèrent avec `flutter test tool/render_widget_icons_test.dart`.
-- Carte de France : la France stylisée en orange avec la météo de 10 grandes
-  villes (un seul appel Open-Meteo). Touche une ville, Toboo te dit le temps
-  qu'il y fait. Une épingle montre ta ville.
+- Carte : la carte montre le pays de la ville choisie. Pour la France, la
+  carte en relief avec 10 grandes villes ; pour une ville étrangère (Alger,
+  Tokyo...), son pays dessiné en relief orange avec ses grandes villes (la
+  France et la Corse ensemble, les États-Unis sans l'Alaska, La Réunion
+  seule). Un seul appel Open-Meteo pour toutes les villes. Touche une ville,
+  Toboo te dit le temps qu'il y fait. Une épingle montre ta ville.
 - Recherche de ville avec historique, réglages de la voix, du volume, de l'unité
   et de la position.
 - Hors ligne : la dernière météo reste affichée.
 
-Données : [Open-Meteo](https://open-meteo.com) (gratuit, sans clé d'API).
+Données : [Open-Meteo](https://open-meteo.com) (prévisions et qualité de
+l'air, gratuit, sans clé d'API). Contours des pays et grandes villes :
+[Natural Earth](https://www.naturalearthdata.com) (domaine public), réduits
+dans `assets/geo/world.json` par `tools/geo/build_world.py`.
 
 ## Look « bulletin météo télé »
 
@@ -61,6 +72,14 @@ Pour régénérer les rendus (après avoir changé le singe, par exemple) :
 
 Le script écrit aussi `lib/core/france_3d_layout.dart` (projection de la carte
 en relief, pour placer les villes).
+
+Pour régénérer les contours des pays (fichiers GeoJSON de Natural Earth,
+`ne_50m_admin_0_countries` et `ne_10m_populated_places_simple`, posés dans un
+même dossier) :
+
+```powershell
+python tools/geo/build_world.py C:/chemin/vers/naturalearth
+```
 
 ## Lancer le projet
 
@@ -152,11 +171,12 @@ modèle, sont décrites dans [`docs/GUIDE_RIG.md`](docs/GUIDE_RIG.md).
 
 ```
 lib/
-  core/     thème, couleurs, polices, constantes, dates en français
+  core/     thème, couleurs, polices, constantes, dates en français,
+            contours des pays (world_geo.dart)
   data/     client Open-Meteo, modèles, cache local, position, voix (TTS)
   domain/   correspondance WMO → météo (weather_mapping.dart), phrases de Toboo,
             contrôleurs Riverpod (météo, réglages, metteur en scène du singe)
-  ui/       écrans (intro, accueil, recherche, réglages), singe 3D, décors animés,
+  ui/       écrans (accueil, recherche, réglages), singe 3D, décors animés, fiche détaillée,
             style télé (tv_style.dart), carte de France (france_map.dart)
 tools/blender/rig_perso.py     rig et animations du modèle fourni (GLB actuels)
 tools/blender/render_ui_assets.py  rendus 3D de l'interface (assets/ui/)
@@ -168,7 +188,9 @@ Tests : `flutter test` ; analyse : `flutter analyze`.
 
 ## Crédits
 
-- Météo : Open-Meteo.com, données sous licence CC BY 4.0
+- Météo : Open-Meteo.com, données sous licence CC BY 4.0 ; qualité de l'air
+  d'après les données Copernicus Atmosphere Monitoring Service (CAMS)
+- Contours des pays et villes : Natural Earth, domaine public
 - Polices : Fredoka et Varela Round, SIL Open Font License (`assets/fonts/OFL-*.txt`)
 - Rendu 3D : model-viewer (Apache 2.0), via `flutter_3d_controller`
 - Toboo est un personnage original créé pour ce projet.

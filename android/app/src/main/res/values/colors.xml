@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fond du lancement Android : le même bleu que l'écran d'accueil -->
+    <color name="launch_blue">#0A4C98</color>
+</resources>

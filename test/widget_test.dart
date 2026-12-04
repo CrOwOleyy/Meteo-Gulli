@@ -8,14 +8,22 @@ import 'package:meteo_toboo/data/models/city.dart';
 import 'package:meteo_toboo/data/models/map_weather.dart';
 import 'package:meteo_toboo/data/models/settings.dart';
 import 'package:meteo_toboo/data/models/weather.dart';
+import 'package:meteo_toboo/domain/phrases/cloudy_lines.dart';
+import 'package:meteo_toboo/domain/phrases/cold_lines.dart';
+import 'package:meteo_toboo/domain/phrases/country_lines.dart';
+import 'package:meteo_toboo/domain/phrases/night_lines.dart';
+import 'package:meteo_toboo/domain/phrases/rain_lines.dart';
+import 'package:meteo_toboo/domain/phrases/snow_lines.dart';
+import 'package:meteo_toboo/domain/phrases/storm_lines.dart';
+import 'package:meteo_toboo/domain/phrases/sunny_lines.dart';
 import 'package:meteo_toboo/domain/toboo_phrases.dart';
 import 'package:meteo_toboo/domain/units.dart';
 import 'package:meteo_toboo/domain/weather_mapping.dart';
 
-WeatherReport _report({required int code, required double temp, bool isDay = true, int rain = 10, double wind = 10}) {
+WeatherReport _report({required int code, required double temp, bool isDay = true, int rain = 10, double wind = 10, City? city}) {
   final now = DateTime(2026, 12, 1, 10);
   return WeatherReport(
-    city: const City(name: 'Lyon', latitude: 45.75, longitude: 4.85, country: 'France'),
+    city: city ?? const City(name: 'Lyon', latitude: 45.75, longitude: 4.85, country: 'France', countryCode: 'FR'),
     current: CurrentWeather(
       time: now,
       temperature: temp,
@@ -36,6 +44,16 @@ WeatherReport _report({required int code, required double temp, bool isDay = tru
         ),
     ],
     fetchedAt: now,
+    hours: [
+      for (var i = 0; i < 48; i++)
+        HourlyForecast(
+          time: DateTime(2026, 12, 1).add(Duration(hours: i)),
+          weatherCode: code,
+          temperature: temp + (i % 24) / 6,
+          precipitationProbability: rain,
+          isDay: (i % 24) >= 8 && (i % 24) < 17,
+        ),
+    ],
   );
 }
 
@@ -82,32 +100,95 @@ void main() {
   group('Phrases de Toboo', () {
     final phrases = TobooPhrases(random: Random(1));
 
-    String say(int code, double temp, {bool isDay = true}) {
-      final report = _report(code: code, temp: temp, isDay: isDay);
+    String say(int code, double temp, {bool isDay = true, City? city}) {
+      final report = _report(code: code, temp: temp, isDay: isDay, city: city);
       final look = WeatherMapping.of(code, isDay: isDay, temperature: temp);
-      return phrases.present(report, look, TempUnit.celsius);
+      return phrases.present(report, look, TempUnit.celsius, now: DateTime(2026, 12, 4, 9));
     }
 
-    test('soleil : lunettes ou crème', () {
-      final text = say(0, 22);
-      expect(text, contains('Lyon'));
-      expect(text, anyOf(contains('crème'), contains('lunettes')));
+    bool usesPool(String text, List<String> pool) => pool.any(text.contains);
+
+    // Chaque temps puise dans sa réserve de répliques.
+    final cases = <String, (int, double, bool, List<String>)>{
+      'soleil': (0, 22, true, sunnyLines),
+      'nuageux': (3, 12, true, cloudyLines),
+      'pluie': (63, 11, true, rainLines),
+      'neige': (73, -2, true, snowLines),
+      'orage': (95, 18, true, stormLines),
+      'nuit': (0, 14, false, nightLines),
+      'froid sec': (0, 1, true, coldLines),
+    };
+    cases.forEach((name, c) {
+      test('$name : bonne réserve', () {
+        for (var i = 0; i < 10; i++) {
+          final text = say(c.$1, c.$2, isDay: c.$3);
+          expect(text, contains('Lyon'));
+          expect(usesPool(text, c.$4), isTrue, reason: text);
+        }
+      });
     });
 
-    test('pluie : parapluie', () => expect(say(63, 11), contains('parapluie')));
-    test('neige : bonnet', () => expect(say(73, -2), contains('onnet')));
-    test('orage : rester au chaud ou à l\'abri', () => expect(say(95, 18), anyOf(contains('chaud'), contains('abri'))));
-    test('nuit : étoiles ou lune', () => expect(say(0, 14, isDay: false), anyOf(contains('étoile'), contains('lune'))));
-    test('froid : bonnet et écharpe', () => expect(say(0, 1), contains('écharpe')));
+    test('réserves : 70 répliques au moins, uniques, sans tiret long', () {
+      final pools = {
+        'soleil': sunnyLines,
+        'nuageux': cloudyLines,
+        'pluie': rainLines,
+        'neige': snowLines,
+        'orage': stormLines,
+        'nuit': nightLines,
+        'froid': coldLines,
+      };
+      final timeWords = RegExp(r"\b(aujourd'hui|demain|hier|ce matin|cet après-midi)\b", caseSensitive: false);
+      pools.forEach((name, lines) {
+        expect(lines.length, greaterThanOrEqualTo(70), reason: name);
+        expect(lines.toSet().length, lines.length, reason: '$name : doublons');
+        for (final l in lines) {
+          expect(l.contains('\u2014') || l.contains('\u2013'), isFalse, reason: l);
+          expect(RegExp(r'\d').hasMatch(l), isFalse, reason: l);
+          expect(l.length, lessThanOrEqualTo(160), reason: l);
+          expect(timeWords.hasMatch(l), isFalse, reason: '$name : $l');
+        }
+      });
+    });
+
+    test('pays étranger : le pays est cité', () {
+      const madrid = City(name: 'Madrid', latitude: 40.4, longitude: -3.7, countryCode: 'ES');
+      expect(say(0, 24, city: madrid), contains('à Madrid, en Espagne'));
+    });
+
+    test('recherche d\'un pays : « au Japon », pas « à Japon »', () {
+      const japon = City(name: 'Japon', latitude: 35.7, longitude: 139.7, country: 'Japon', countryCode: 'JP');
+      for (var i = 0; i < 6; i++) {
+        final text = say(0, 12, city: japon);
+        expect(text, contains('au Japon'));
+        expect(text, isNot(contains('à Japon')));
+      }
+    });
+
+    test('répliques par pays : bien formées', () {
+      expect(countryLines.length, greaterThanOrEqualTo(40));
+      countryLines.forEach((code, c) {
+        expect(c.inCountry, isNotEmpty, reason: code);
+        expect(c.facts, isNotEmpty, reason: code);
+        for (final l in [...c.greetings, ...c.facts]) {
+          expect(l.contains('\u2014') || l.contains('\u2013'), isFalse, reason: l);
+        }
+      });
+    });
 
     test('jamais deux fois la même variante d\'affilée', () {
       final p = TobooPhrases(random: Random(3));
       var previous = '';
       for (var i = 0; i < 20; i++) {
-        final g = p.greeting();
+        final g = p.voiceTest();
         expect(g, isNot(previous));
         previous = g;
       }
+    });
+
+    test('bonjour selon le moment de la journée', () {
+      expect(phrases.greeting(DateTime(2026, 12, 4, 8)), isNotEmpty);
+      expect(phrases.greeting(DateTime(2026, 12, 4, 23)), isNotEmpty);
     });
 
     test('messages d\'erreur', () {
@@ -120,6 +201,15 @@ void main() {
       final report = _report(code: 61, temp: 9);
       final look = WeatherMapping.of(61, temperature: 9);
       expect(phrases.announceDay(report, 1, look, TempUnit.celsius), contains('emain'));
+    });
+
+    test('annonce d\'une heure', () {
+      final report = _report(code: 61, temp: 9);
+      final h = report.hoursOf(0)[15];
+      final look = WeatherMapping.of(h.weatherCode, isDay: h.isDay, temperature: h.temperature);
+      expect(phrases.announceHour(report, h, look, TempUnit.celsius), contains('15 heures'));
+      expect(TobooPhrases.spokenHour(0), 'à minuit');
+      expect(TobooPhrases.spokenHour(12), 'à midi');
     });
   });
 
@@ -137,6 +227,8 @@ void main() {
       expect(back.current.weatherCode, 2);
       expect(back.days, hasLength(7));
       expect(back.key, r.key);
+      expect(back.hours, hasLength(48));
+      expect(back.hoursOf(1), hasLength(24));
     });
 
     test('carte : météo multi-villes', () {
@@ -190,11 +282,21 @@ void main() {
           'precipitation_probability_max': [20, 80],
           'wind_speed_10m_max': [15.0, 22.0],
         },
+        'hourly': {
+          'time': ['2026-12-01T00:00', '2026-12-01T01:00', '2026-12-02T00:00'],
+          'temperature_2m': [3.0, 2.5, 4.0],
+          'weather_code': [3, 3, 61],
+          'precipitation_probability': [10, null, 70],
+          'is_day': [0, 0, 0],
+        },
       };
       final r = WeatherReport.fromOpenMeteo(const City(name: 'X', latitude: 0, longitude: 0), json, DateTime(2026));
       expect(r.current.temperature, 8.1);
       expect(r.days, hasLength(1)); // le jour incomplet est ignoré
       expect(r.rainChanceToday, 20);
+      expect(r.hours, hasLength(3));
+      expect(r.hoursOf(0).map((h) => h.time.hour), [0, 1]);
+      expect(r.hours[1].precipitationProbability, isNull);
     });
   });
 }

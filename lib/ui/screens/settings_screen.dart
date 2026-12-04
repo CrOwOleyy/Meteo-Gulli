@@ -58,7 +58,72 @@ class SettingsScreen extends ConsumerWidget {
                                 value: s.volume,
                                 divisions: 10,
                                 onChanged: s.voiceEnabled ? settings.setVolume : null,
-                                onChangeEnd: (_) => director.say(director.phrases.voiceTest()),
+                                onChangeEnd: (_) => director.testVoice(),
+                              ),
+                            ),
+                            ListTile(
+                              enabled: s.voiceEnabled,
+                              title: Text('Hauteur de la voix', style: title()),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Slider(
+                                    value: s.voicePitch.clamp(1.0, 2.0),
+                                    min: 1.0,
+                                    max: 2.0,
+                                    divisions: 20,
+                                    onChanged: s.voiceEnabled ? settings.setPitch : null,
+                                    onChangeEnd: (_) => director.testVoice(),
+                                  ),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [Text('Grave', style: sub()), Text("Voix d'enfant", style: sub())],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            ListTile(
+                              enabled: s.voiceEnabled,
+                              title: Text('Vitesse', style: title()),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Slider(
+                                    value: s.voiceRate.clamp(0.3, 0.8),
+                                    min: 0.3,
+                                    max: 0.8,
+                                    divisions: 10,
+                                    onChanged: s.voiceEnabled ? settings.setRate : null,
+                                    onChangeEnd: (_) => director.testVoice(),
+                                  ),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [Text('Lente', style: sub()), Text('Rapide', style: sub())],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _VoicePicker(enabled: s.voiceEnabled, selected: s.voiceName),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  PillButton(
+                                    label: 'Écouter Toboo',
+                                    icon: Icons.record_voice_over_rounded,
+                                    onTap: director.testVoice,
+                                  ),
+                                  PillButton(
+                                    label: "Voix d'enfant",
+                                    icon: Icons.restart_alt_rounded,
+                                    onTap: () {
+                                      settings.resetVoice();
+                                      director.testVoice();
+                                    },
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -122,6 +187,49 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Choix de la voix française parmi celles installées sur le téléphone.
+class _VoicePicker extends ConsumerWidget {
+  const _VoicePicker({required this.enabled, required this.selected});
+
+  final bool enabled;
+  final String? selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final voices = ref.watch(frenchVoicesProvider).value ?? const <String>[];
+    final settings = ref.read(settingsProvider.notifier);
+    final director = ref.read(monkeyProvider.notifier);
+    final value = voices.contains(selected) ? selected : null;
+    return ListTile(
+      enabled: enabled && voices.isNotEmpty,
+      title: Text('Voix', style: AppText.title(18, color: AppColors.ink)),
+      subtitle: voices.isEmpty
+          ? Text('Aucune voix française trouvée sur ce téléphone.', style: AppText.body(13, color: AppColors.inkSoft))
+          : DropdownButton<String?>(
+              isExpanded: true,
+              value: value,
+              onChanged: enabled
+                  ? (name) {
+                      settings.setVoiceName(name);
+                      director.testVoice();
+                    }
+                  : null,
+              items: [
+                DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Automatique (conseillée)', style: AppText.body(14)),
+                ),
+                for (var i = 0; i < voices.length; i++)
+                  DropdownMenuItem<String?>(
+                    value: voices[i],
+                    child: Text('Voix ${i + 1}  (${voices[i]})', overflow: TextOverflow.ellipsis, style: AppText.body(14)),
+                  ),
+              ],
+            ),
     );
   }
 }

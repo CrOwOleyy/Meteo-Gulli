@@ -13,7 +13,7 @@ import 'settings_controller.dart';
 import 'toboo_phrases.dart';
 import 'weather_mapping.dart';
 
-/// Ce que le metteur en scène pilote : le singe 3D (ou son remplaçant 2D).
+/// Ce que le metteur en scène pilote : le singe 3D (ou son remplaçant).
 abstract interface class MonkeyPuppet {
   void play(String clip, {bool once = false});
 }
@@ -25,7 +25,6 @@ class MonkeyState {
     this.bubble,
     this.winterOutfit = false,
     this.modelReady = false,
-    this.introComplete = false,
   });
 
   final String clip;
@@ -35,7 +34,6 @@ class MonkeyState {
   final String? bubble;
   final bool winterOutfit;
   final bool modelReady;
-  final bool introComplete;
 
   MonkeyState copyWith({
     String? clip,
@@ -43,7 +41,6 @@ class MonkeyState {
     String? bubble,
     bool? winterOutfit,
     bool? modelReady,
-    bool? introComplete,
   }) =>
       MonkeyState(
         clip: clip ?? this.clip,
@@ -51,7 +48,6 @@ class MonkeyState {
         bubble: bubble ?? this.bubble,
         winterOutfit: winterOutfit ?? this.winterOutfit,
         modelReady: modelReady ?? this.modelReady,
-        introComplete: introComplete ?? this.introComplete,
       );
 }
 
@@ -61,8 +57,8 @@ final monkeyProvider = NotifierProvider<MonkeyDirector, MonkeyState>(MonkeyDirec
 ///
 /// Priorités : clip unique en cours (jump, wave) > parole (talk)
 /// > clip météo joué après la parole > idle.
-/// La voix ne part que sur un événement (nouveau bulletin, jour touché,
-/// bouton) : jamais en boucle.
+/// La voix ne part que sur un événement (nouveau bulletin, jour ou heure
+/// touchés, bouton) : jamais en boucle.
 class MonkeyDirector extends Notifier<MonkeyState> {
   final TobooPhrases phrases = TobooPhrases();
 
@@ -82,7 +78,7 @@ class MonkeyDirector extends Notifier<MonkeyState> {
   int _utterance = 0;
 
   bool _introStarted = false;
-  bool _introSpeech = false;
+  bool _greeted = false;
 
   String? _presentedKey;
   int _failureVersion = -1;
@@ -180,12 +176,18 @@ class MonkeyDirector extends Notifier<MonkeyState> {
       await _speech.stop();
     }
     if (id != _utterance) return;
-    final settings = ref.read(settingsProvider);
-    if (!settings.voiceEnabled) {
+    final s = ref.read(settingsProvider);
+    if (!s.voiceEnabled) {
       _finishSpeech();
       return;
     }
-    final started = await _speech.speak(text, volume: settings.volume);
+    final started = await _speech.speak(
+      text,
+      volume: s.volume,
+      pitch: s.voicePitch,
+      rate: s.voiceRate,
+      voiceName: s.voiceName,
+    );
     if (!started && id == _utterance) _finishSpeech();
   }
 
@@ -209,10 +211,6 @@ class MonkeyDirector extends Notifier<MonkeyState> {
         _refresh();
       });
     }
-    if (_introSpeech) {
-      _introSpeech = false;
-      _maybeCompleteIntro();
-    }
     _refresh();
   }
 
@@ -224,10 +222,6 @@ class MonkeyDirector extends Notifier<MonkeyState> {
     _speaking = false;
     _pendingMood = null;
     if (state.speaking) state = state.copyWith(speaking: false);
-    if (_introSpeech) {
-      _introSpeech = false;
-      _maybeCompleteIntro();
-    }
     _refresh();
   }
 
@@ -249,21 +243,14 @@ class MonkeyDirector extends Notifier<MonkeyState> {
   void toggleVoice() => state.speaking ? stopVoice() : replay();
 
   // ----------------------------------------------------------------- Intro
-  /// Saut, puis coucou pendant la phrase d'accueil.
+  /// Arrivée de Toboo : un saut, puis un coucou. Le bonjour est dit au début
+  /// de la première présentation météo, qui peut démarrer en même temps.
   void playIntro() {
     if (_introStarted) return;
     _introStarted = true;
     _playOnce('jump', AppConstants.jumpDuration, then: () {
-      _introSpeech = true;
-      _playOnce('wave', AppConstants.waveDuration, then: _maybeCompleteIntro);
-      say(phrases.greeting());
+      _playOnce('wave', AppConstants.waveDuration);
     });
-  }
-
-  void _maybeCompleteIntro() {
-    if (_introStarted && !_introSpeech && _oneShotClip == null && !state.introComplete) {
-      state = state.copyWith(introComplete: true);
-    }
   }
 
   // ---------------------------------------------------------------- Météo
@@ -276,7 +263,9 @@ class MonkeyDirector extends Notifier<MonkeyState> {
     if (winter != state.winterOutfit) state = state.copyWith(winterOutfit: winter);
     final look = WeatherMapping.of(c.weatherCode, isDay: c.isDay, temperature: c.temperature);
     final unit = ref.read(settingsProvider).unit;
-    say(phrases.present(report, look, unit, offline: offline), mood: look.clip);
+    final greet = !_greeted;
+    _greeted = true;
+    say(phrases.present(report, look, unit, offline: offline, greet: greet, now: DateTime.now()), mood: look.clip);
   }
 
   void announceDay(WeatherReport report, int index) {
@@ -287,6 +276,13 @@ class MonkeyDirector extends Notifier<MonkeyState> {
     say(phrases.announceDay(report, index, look, unit), mood: look.clip);
   }
 
+  /// Une heure touchée dans la journée.
+  void announceHour(WeatherReport report, HourlyForecast hour) {
+    final look = WeatherMapping.of(hour.weatherCode, isDay: hour.isDay, temperature: hour.temperature);
+    final unit = ref.read(settingsProvider).unit;
+    say(phrases.announceHour(report, hour, look, unit), mood: look.clip);
+  }
+
   /// Une ville touchée sur la carte de France.
   void announceCity(CityWeatherNow c) {
     final look = WeatherMapping.of(c.weatherCode, isDay: c.isDay, temperature: c.temperature);
@@ -295,6 +291,9 @@ class MonkeyDirector extends Notifier<MonkeyState> {
   }
 
   void introduceMap() => say(phrases.mapIntro());
+
+  /// Essai de la voix depuis les réglages.
+  void testVoice() => say(phrases.voiceTest());
 
   /// Message d'erreur dit une seule fois par chargement.
   void sayFailure(AppFailure failure, {required int version, bool hasCache = false}) {

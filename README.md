@@ -18,6 +18,14 @@ temps qu'il fait.
   une anecdote ; il parle aussi des saisons inversées de l'hémisphère sud.
 - Voix d'enfant : très aiguë et posée par défaut, réglable (hauteur, vitesse,
   choix de la voix française installée) dans les réglages.
+- Bulle de Toboo : elle s'agrandit quand il a beaucoup à dire, se replie
+  après, et s'ouvre ou se ferme d'un toucher.
+- Widgets d'écran d'accueil (appui long sur l'écran d'accueil, puis
+  *Widgets*, *Météo Toboo*) : mini (2x1), rond (2x2), carré (2x2), bandeau
+  (4x1), heures (4x2), semaine (4x3) et « Toboo parle » (2x3). Ils sont mis à
+  jour à chaque ouverture de l'appli et toutes les heures en arrière-plan
+  (WorkManager, ville et unité de l'appli). Les icônes des widgets se
+  régénèrent avec `flutter test tool/render_widget_icons_test.dart`.
 - Carte de France : la France stylisée en orange avec la météo de 10 grandes
   villes (un seul appel Open-Meteo). Touche une ville, Toboo te dit le temps
   qu'il y fait. Une épingle montre ta ville.

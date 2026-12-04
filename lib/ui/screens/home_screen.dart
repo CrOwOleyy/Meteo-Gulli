@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
 import '../../data/failures.dart';
+import '../../data/home_widget_channel.dart';
 import '../../data/models/map_weather.dart';
 import '../../data/models/weather.dart';
 import '../../data/providers.dart';
@@ -12,6 +13,7 @@ import '../../domain/monkey_director.dart';
 import '../../domain/settings_controller.dart';
 import '../../domain/weather_controller.dart';
 import '../../domain/weather_mapping.dart';
+import '../../domain/widget_snapshot.dart';
 import '../widgets/common.dart';
 import '../widgets/forecast_widgets.dart';
 import '../widgets/france_map.dart';
@@ -37,6 +39,9 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  /// Hauteur de la bulle repliée (elle grandit si le texte est plus long).
+  static const _bubbleHeight = 106.0;
+
   int _tab = 0;
   int _reactedVersion = -1;
   String? _mapCity;
@@ -83,9 +88,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final failure = s.failure;
     if (report != null && (failure == null || s.offline)) {
       director.present(report, offline: s.offline);
+      _publishWidgets(report);
     } else if (failure != null) {
       director.sayFailure(failure, version: s.version, hasCache: report != null);
     }
+  }
+
+  /// Met à jour les widgets d'écran d'accueil avec le bulletin affiché.
+  void _publishWidgets(WeatherReport report) {
+    final unit = ref.read(settingsProvider).unit;
+    ref.read(homeWidgetChannelProvider).publish(WidgetSnapshot.build(report, unit), WidgetSnapshot.shortPhrases());
   }
 
   void _openSearch() => Navigator.of(context).push(SunPageRoute(builder: (_) => const SearchScreen()));
@@ -131,6 +143,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     ref.listen<bool>(monkeyProvider.select((s) => s.modelReady), (_, ready) {
       if (ready) _startIntro();
+    });
+    // Changement °C / °F : les widgets suivent.
+    ref.listen(settingsProvider.select((s) => s.unit), (_, _) {
+      final report = ref.read(weatherProvider).report;
+      if (report != null) _publishWidgets(report);
     });
     final ws = ref.watch(weatherProvider);
     _scheduleReaction(ws);
@@ -227,21 +244,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                SpeechBubble(text: bubble ?? 'Toboo se prépare…', talking: talking, height: 106),
-                const SizedBox(height: 10),
-                HomeTabs(index: _tab, onChanged: _onTab),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 118,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 350),
-                    transitionBuilder: (child, anim) => SlideTransition(
-                      position: Tween(begin: const Offset(0, 0.25), end: Offset.zero)
-                          .animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)),
-                      child: FadeTransition(opacity: anim, child: child),
+                // La bulle s'agrandit par-dessus les onglets quand Toboo a
+                // beaucoup à dire : les panneaux et le singe ne bougent pas.
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Column(
+                      children: [
+                        const SizedBox(height: _bubbleHeight),
+                        const SizedBox(height: 10),
+                        HomeTabs(index: _tab, onChanged: _onTab),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 118,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 350),
+                            transitionBuilder: (child, anim) => SlideTransition(
+                              position: Tween(begin: const Offset(0, 0.25), end: Offset.zero)
+                                  .animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)),
+                              child: FadeTransition(opacity: anim, child: child),
+                            ),
+                            child: bottom,
+                          ),
+                        ),
+                      ],
                     ),
-                    child: bottom,
-                  ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      child: ExpandingSpeechBubble(
+                        text: bubble ?? 'Toboo se prépare…',
+                        talking: talking,
+                        collapsedHeight: _bubbleHeight,
+                        maxHeight: _bubbleHeight + 10 + 44 + 8 + 118,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

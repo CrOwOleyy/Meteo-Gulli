@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name_mini">Toboo mini</string>
+    <string name="widget_desc_mini">La température en un clin d\'œil</string>
+    <string name="widget_name_round">Toboo rond</string>
+    <string name="widget_desc_round">La météo dans un rond, comme un hublot</string>
+    <string name="widget_name_square">Toboo carré</string>
+    <string name="widget_desc_square">Ville, ciel, température, min et max</string>
+    <string name="widget_name_banner">Toboo bandeau</string>
+    <string name="widget_desc_banner">La météo du jour sur une ligne</string>
+    <string name="widget_name_hours">Toboo heures</string>
+    <string name="widget_desc_hours">Le temps qu\'il fait et les prochaines heures</string>
+    <string name="widget_name_week">Toboo semaine</string>
+    <string name="widget_desc_week">Aujourd\'hui, les jours suivants et un mot de Toboo</string>
+    <string name="widget_name_toboo">Toboo parle</string>
+    <string name="widget_desc_toboo">Toboo te donne la météo avec une petite phrase</string>
+    <string name="widget_empty">Ouvre Météo Toboo</string>
+</resources>

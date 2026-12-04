@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fond des widgets le jour : bleu brillant, liseré blanc, façon carton télé -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="270" android:startColor="#FF2A9BEE" android:centerColor="#FF1673D1" android:endColor="#FF0C55A6" />
+    <corners android:radius="26dp" />
+    <stroke android:width="3dp" android:color="#FFFFFFFF" />
+</shape>

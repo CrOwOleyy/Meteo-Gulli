@@ -57,27 +57,31 @@ class LocationService {
       throw AppFailure(FailureKind.locationDisabled, '$e');
     }
     if (pos == null) throw const AppFailure(FailureKind.locationDisabled, 'position introuvable');
-    final name = await _cityName(pos.latitude, pos.longitude);
+    final (name, code) = await _place(pos.latitude, pos.longitude);
     return City(
       name: name ?? 'Ma position',
       latitude: pos.latitude,
       longitude: pos.longitude,
+      countryCode: code,
       isCurrentLocation: true,
     );
   }
 
-  Future<String?> _cityName(double lat, double lon) async {
+  /// Nom de la ville et code pays de la position.
+  Future<(String?, String?)> _place(double lat, double lon) async {
     try {
       final marks = await _geocoding.placemarkFromCoordinates(lat, lon).timeout(const Duration(seconds: 8));
       for (final m in marks) {
+        final code = m.isoCountryCode?.toUpperCase();
         for (final n in [m.locality, m.subAdministrativeArea, m.administrativeArea]) {
-          if (n != null && n.trim().isNotEmpty) return n.trim();
+          if (n != null && n.trim().isNotEmpty) return (n.trim(), code);
         }
+        if (code != null) return (null, code);
       }
     } catch (_) {
       // pas de géocodeur ou pas de réseau : on garde « Ma position »
     }
-    return null;
+    return (null, null);
   }
 
   Future<bool> openAppSettings() => Geolocator.openAppSettings();

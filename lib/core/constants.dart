@@ -22,10 +22,10 @@ abstract final class AppConstants {
   /// Nombre de villes gardées dans l'historique de recherche.
   static const historySize = 6;
 
-  // Voix cartoon : aiguë et un peu rapide.
+  // Voix d'enfant : très aiguë, débit posé (réglable dans les réglages).
   static const ttsLanguage = 'fr-FR';
-  static const ttsPitch = 1.65;
-  static const ttsRate = 0.57;
+  static const ttsPitch = 1.9;
+  static const ttsRate = 0.5;
 
   // Durée des clips joués une seule fois (voir tools/blender/build_toboo.py).
   static const jumpDuration = Duration(milliseconds: 1500);

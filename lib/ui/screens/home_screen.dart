@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme.dart';
 import '../../data/failures.dart';
 import '../../data/models/map_weather.dart';
+import '../../data/models/weather.dart';
 import '../../data/providers.dart';
 import '../../domain/monkey_director.dart';
 import '../../domain/settings_controller.dart';
@@ -37,6 +40,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _tab = 0;
   int _reactedVersion = -1;
   String? _mapCity;
+  Timer? _introFallback;
+
+  @override
+  void initState() {
+    super.initState();
+    // Plus d'écran d'intro : la météo se charge dès l'ouverture, et Toboo
+    // arrive (saut puis coucou) dès que son modèle 3D est prêt.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(weatherProvider.notifier).loadInitial();
+      if (ref.read(monkeyProvider).modelReady) _startIntro();
+    });
+    _introFallback = Timer(const Duration(seconds: 8), _startIntro);
+  }
+
+  void _startIntro() {
+    _introFallback?.cancel();
+    if (mounted) ref.read(monkeyProvider.notifier).playIntro();
+  }
+
+  @override
+  void dispose() {
+    _introFallback?.cancel();
+    super.dispose();
+  }
 
   /// Toboo parle quand un chargement se termine (une seule fois par bulletin).
   /// Vérifié à chaque construction plutôt qu'avec ref.listen : l'écran est
@@ -94,8 +122,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.read(monkeyProvider.notifier).announceCity(city);
   }
 
+  void _onHourTap(HourlyForecast hour) {
+    final report = ref.read(weatherProvider).report;
+    if (report != null) ref.read(monkeyProvider.notifier).announceHour(report, hour);
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(monkeyProvider.select((s) => s.modelReady), (_, ready) {
+      if (ready) _startIntro();
+    });
     final ws = ref.watch(weatherProvider);
     _scheduleReaction(ws);
     final unit = ref.watch(settingsProvider.select((s) => s.unit));
@@ -126,7 +162,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final Widget bottom = switch (_tab) {
       _ when report == null && _tab != 2 => const SizedBox.shrink(),
-      0 => TodayDetails(key: const ValueKey('today'), report: report!, unit: unit),
+      0 => HourlyStrip(key: ValueKey('hours-${report!.key}-$index'), report: report, dayIndex: index, unit: unit, onTap: _onHourTap),
       1 => ForecastStrip(key: const ValueKey('week'), report: report!, selected: index, unit: unit, onTap: _onDayTap),
       _ => MapCityStrip(key: const ValueKey('cities'), selected: _mapCity, onCity: _onMapCity),
     };

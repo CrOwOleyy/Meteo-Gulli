@@ -10,7 +10,7 @@ import 'common.dart';
 import 'tv_style.dart';
 import 'weather_icon.dart';
 
-/// Onglets « Aujourd'hui » / « 7 jours » / « Carte » : pastilles dorées.
+/// Onglets « Heures » / « 7 jours » / « Carte » : pastilles dorées.
 class HomeTabs extends StatelessWidget {
   const HomeTabs({super.key, required this.index, required this.onChanged});
 
@@ -18,7 +18,7 @@ class HomeTabs extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   static const _tabs = [
-    (Icons.wb_sunny_rounded, "AUJOURD'HUI"),
+    (Icons.schedule_rounded, 'HEURES'),
     (Icons.date_range_rounded, '7 JOURS'),
     (Icons.map_rounded, 'CARTE'),
   ];
@@ -85,63 +85,104 @@ class HomeTabs extends StatelessWidget {
   }
 }
 
-/// Détails du jour : vent, pluie, min/max, en pastilles « sticker ».
-class TodayDetails extends StatelessWidget {
-  const TodayDetails({super.key, required this.report, required this.unit});
+/// Toute la journée heure par heure. Pour aujourd'hui, le carrousel s'ouvre
+/// sur l'heure actuelle et les heures passées sont estompées. Toucher une
+/// heure la fait annoncer par Toboo.
+class HourlyStrip extends StatefulWidget {
+  const HourlyStrip({
+    super.key,
+    required this.report,
+    required this.dayIndex,
+    required this.unit,
+    required this.onTap,
+  });
 
   final WeatherReport report;
+  final int dayIndex;
   final TempUnit unit;
+  final ValueChanged<HourlyForecast> onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final c = report.current;
-    final today = report.today;
-    final rain = report.rainChanceToday;
-    return Row(
-      children: [
-        Expanded(child: _Detail(icon: Icons.air_rounded, color: AppColors.panelBlue, label: 'VENT', value: Units.wind(c.windSpeed))),
-        const SizedBox(width: 8),
-        Expanded(child: _Detail(icon: Icons.umbrella_rounded, color: AppColors.danger, label: 'PLUIE', value: rain == null ? '–' : '$rain %')),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _Detail(
-            icon: Icons.thermostat_rounded,
-            color: AppColors.sunOrange,
-            label: today == null ? 'RESSENTI' : 'MIN / MAX',
-            value: today == null
-                ? Units.temp(c.apparentTemperature, unit)
-                : '${Units.temp(today.tempMin, unit)} / ${Units.temp(today.tempMax, unit)}',
-          ),
-        ),
-      ],
-    );
-  }
+  State<HourlyStrip> createState() => _HourlyStripState();
 }
 
-class _Detail extends StatelessWidget {
-  const _Detail({required this.icon, required this.color, required this.label, required this.value});
+class _HourlyStripState extends State<HourlyStrip> {
+  static const _extent = 84.0; // carte (76) + espace (8)
+  late final List<HourlyForecast> _hours = widget.report.hoursOf(widget.dayIndex);
+  late final int _nowIndex = _currentIndex();
+  late final ScrollController _scroll = ScrollController(
+    initialScrollOffset: _extent * (widget.dayIndex == 0 ? (_nowIndex - 1).clamp(0, 23) : 6),
+  );
 
-  final IconData icon;
-  final Color color;
-  final String label;
-  final String value;
+  /// Heure actuelle de la ville (l'heure du bulletin, pas celle du téléphone).
+  int _currentIndex() {
+    if (widget.dayIndex != 0) return -1;
+    final now = widget.report.current.time;
+    return _hours.indexWhere((h) => h.time.hour == now.hour);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return WhiteCard(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.15), shape: BoxShape.circle),
-            child: Icon(icon, color: color, size: 24),
+    if (_hours.isEmpty) {
+      return Center(
+        child: Text("Pas encore d'heures pour ce jour.", style: AppText.body(14, color: Colors.white)),
+      );
+    }
+    return ListView.builder(
+      controller: _scroll,
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.only(bottom: 6),
+      itemExtent: _extent,
+      itemCount: _hours.length,
+      itemBuilder: (context, i) {
+        final h = _hours[i];
+        final look = WeatherMapping.of(h.weatherCode, isDay: h.isDay, temperature: h.temperature);
+        final isNow = i == _nowIndex;
+        final past = _nowIndex >= 0 && i < _nowIndex;
+        final rain = h.precipitationProbability ?? 0;
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Semantics(
+            button: true,
+            label: '${h.time.hour} heures, ${look.label}, ${Units.temp(h.temperature, widget.unit)}',
+            child: Opacity(
+              opacity: past ? 0.55 : 1,
+              child: Bouncy(
+                onTap: () => widget.onTap(h),
+                child: WhiteCard(
+                  color: isNow ? const Color(0xFFFFF1A8) : Colors.white,
+                  border: isNow ? AppColors.sunOrange : null,
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(isNow ? 'MAINT.' : '${h.time.hour}H', style: AppText.title(14, color: AppColors.navy)),
+                      WeatherIcon(look.icon, size: 36, animated: isNow),
+                      TvText(Units.temp(h.temperature, widget.unit), size: 17, outlineWidth: 3.5, shadow: false),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.water_drop_rounded, size: 11, color: rain >= 20 ? AppColors.panelBlue : AppColors.inkSoft),
+                          Text(
+                            '$rain %',
+                            style: AppText.title(11, color: rain >= 20 ? AppColors.panelBlue : AppColors.inkSoft, weight: 600),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-          FittedBox(fit: BoxFit.scaleDown, child: TvText(value, size: 20, outlineWidth: 4, shadow: false)),
-          Text(label, style: AppText.title(11, color: AppColors.inkSoft, weight: 600)),
-        ],
-      ),
+        );
+      },
     );
   }
 }

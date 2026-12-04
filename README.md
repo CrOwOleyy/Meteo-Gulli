@@ -4,11 +4,20 @@ Appli Android de météo pour les enfants et la famille. **Toboo**, un singe
 cartoon en 3D, présente la météo à voix haute, avec une animation adaptée au
 temps qu'il fait.
 
-- Au lancement : Toboo saute, fait coucou et dit bonjour. Pendant ce temps,
-  l'appli trouve ta position et récupère la météo.
-- Météo du jour : ville, température, grosse icône, vent, probabilité de pluie.
-  Toboo parle (`talk`), puis mime la météo (`sun`, `cloud`, `rain`, `cold`).
+- Au lancement, l'appli s'ouvre directement sur l'accueil : Toboo saute, fait
+  coucou, dit bonjour selon le moment de la journée et présente la météo.
+- Météo du jour : ville, température, min et max, grosse icône, vent,
+  probabilité de pluie. Toboo parle (`talk`), puis mime la météo (`sun`,
+  `cloud`, `rain`, `cold`).
+- Heures : les 24 heures de la journée choisie, ouvertes sur l'heure actuelle.
+  Touche une heure, Toboo l'annonce.
 - 7 jours : touche un jour, Toboo l'annonce.
+- Répliques : 70 par type de temps (soleil, nuages, pluie, neige, orage, nuit,
+  froid sec) dans `lib/domain/phrases/`, tirées sans répétition. Pour une ville
+  étrangère, Toboo cite le pays, dit bonjour dans la langue locale et raconte
+  une anecdote ; il parle aussi des saisons inversées de l'hémisphère sud.
+- Voix d'enfant : très aiguë et posée par défaut, réglable (hauteur, vitesse,
+  choix de la voix française installée) dans les réglages.
 - Carte de France : la France stylisée en orange avec la météo de 10 grandes
   villes (un seul appel Open-Meteo). Touche une ville, Toboo te dit le temps
   qu'il y fait. Une épingle montre ta ville.
@@ -29,9 +38,9 @@ arrondies contourées, panneaux brillants avec ombre « sticker », ciel paillet
 façon plateau télé, transitions en soleil et en carton qui se retourne. Tout
 est original : aucun logo ni nom de chaîne.
 
-| Intro | Soleil | Carte | 7 jours | Nuit | Neige | Orage |
+| Soleil et heures | Carte | 7 jours | Nuit | Neige | Orage | Réglages |
 |---|---|---|---|---|---|---|
-| ![](docs/captures/intro.png) | ![](docs/captures/soleil.png) | ![](docs/captures/carte.png) | ![](docs/captures/7jours.png) | ![](docs/captures/nuit.png) | ![](docs/captures/neige.png) | ![](docs/captures/orage.png) |
+| ![](docs/captures/soleil.png) | ![](docs/captures/carte.png) | ![](docs/captures/7jours.png) | ![](docs/captures/nuit.png) | ![](docs/captures/neige.png) | ![](docs/captures/orage.png) | ![](docs/captures/reglages.png) |
 
 (Captures des tests de rendu : la WebView n'existant pas en test, le singe y
 apparaît via son rendu fixe ; dans l'appli, c'est le modèle 3D animé.)

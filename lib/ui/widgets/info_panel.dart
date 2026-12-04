@@ -118,6 +118,19 @@ class InfoPanel extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: TvText(Units.temp(day.tempMin, unit), size: 24, fill: const Color(0xFFBFE3FF)),
                 ),
+              ] else if (day != null) ...[
+                const SizedBox(width: 6),
+                // max et min du jour, en petit à côté de la température
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _minMax(Icons.arrow_upward_rounded, Units.temp(day.tempMax, unit), const Color(0xFFFFE08A)),
+                      _minMax(Icons.arrow_downward_rounded, Units.temp(day.tempMin, unit), const Color(0xFFBFE3FF)),
+                    ],
+                  ),
+                ),
               ],
             ],
           ),
@@ -133,7 +146,47 @@ class InfoPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              _mini(Icons.air_rounded, Units.wind(isToday ? now.windSpeed : day.windSpeedMax)),
+              _mini(Icons.umbrella_rounded, '${(isToday ? report.rainChanceToday : day.precipitationProbability) ?? 0} %'),
+            ],
+          ),
+          const SizedBox(height: 4),
           _statusLine(),
+        ],
+      ),
+    );
+  }
+
+  /// Max ou min du jour : flèche (icône, pas un caractère de la police) + valeur.
+  Widget _minMax(IconData icon, String text, Color color) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: color),
+        TvText(text, size: 17, outlineWidth: 3.5, fill: color),
+      ],
+    );
+  }
+
+  /// Petite pastille translucide (vent, risque de pluie).
+  Widget _mini(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: Colors.white),
+          const SizedBox(width: 4),
+          Text(text, style: AppText.title(12, color: Colors.white, weight: 600)),
         ],
       ),
     );

@@ -38,6 +38,8 @@ flutter:
     - assets/models/
     # Rendus 3D de l'interface (tools/blender/render_ui_assets.py)
     - assets/ui/
+    # Contours des pays et grandes villes (tools/geo/build_world.py)
+    - assets/geo/
 
   fonts:
     - family: Fredoka

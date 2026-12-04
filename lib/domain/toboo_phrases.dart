@@ -367,12 +367,28 @@ class TobooPhrases {
     return _sentences([head, if (_chance(0.5)) _weatherLine(look, celsius)]);
   }
 
-  /// Quand on ouvre la carte.
-  String mapIntro() => _pick('map', const [
+  /// Quand on ouvre la carte : celle de France, ou celle du pays de la ville
+  /// choisie ([inCountry] : « en Algérie », « au Japon », null si inconnu).
+  String mapIntro({bool france = true, String? inCountry}) {
+    if (france) {
+      return _pick('map', const [
         'Et maintenant, la carte de France ! Touche une ville pour que je te dise le temps.',
         'Voici la carte ! Choisis une ville, je te raconte la météo là-bas.',
         'Hop, la carte de France ! Quelle ville veux-tu visiter ?',
       ]);
+    }
+    if (inCountry == null) {
+      return _pick('map-x', const [
+        'Voici la carte du pays ! Touche une ville pour que je te dise le temps.',
+        'Hop, la carte ! Choisis une ville, je te raconte la météo là-bas.',
+      ]);
+    }
+    return _pick('map-c', [
+      "Et maintenant, la carte ! On s'envole $inCountry : touche une ville pour que je te dise le temps.",
+      'Hop, direction $inCountry ! Choisis une ville sur la carte, je te raconte la météo là-bas.',
+      'Voici la carte ! Quelle ville veux-tu visiter $inCountry ?',
+    ]);
+  }
 
   // ------------------------------------------------------------- Erreurs
   String failure(AppFailure f, {bool hasCache = false}) => switch (f.kind) {

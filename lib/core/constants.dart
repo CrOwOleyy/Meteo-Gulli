@@ -6,6 +6,7 @@ abstract final class AppConstants {
   // Open-Meteo : API gratuite, sans clé.
   static const forecastUrl = 'https://api.open-meteo.com/v1/forecast';
   static const geocodingUrl = 'https://geocoding-api.open-meteo.com/v1/search';
+  static const airQualityUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality';
   static const httpTimeout = Duration(seconds: 12);
   static const forecastDays = 7;
 

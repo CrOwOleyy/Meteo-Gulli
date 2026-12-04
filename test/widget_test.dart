@@ -19,6 +19,7 @@ import 'package:meteo_toboo/domain/phrases/sunny_lines.dart';
 import 'package:meteo_toboo/domain/toboo_phrases.dart';
 import 'package:meteo_toboo/domain/units.dart';
 import 'package:meteo_toboo/domain/weather_mapping.dart';
+import 'package:meteo_toboo/domain/widget_snapshot.dart';
 
 WeatherReport _report({required int code, required double temp, bool isDay = true, int rain = 10, double wind = 10, City? city}) {
   final now = DateTime(2026, 12, 1, 10);
@@ -210,6 +211,37 @@ void main() {
       expect(phrases.announceHour(report, h, look, TempUnit.celsius), contains('15 heures'));
       expect(TobooPhrases.spokenHour(0), 'à minuit');
       expect(TobooPhrases.spokenHour(12), 'à midi');
+    });
+  });
+
+  group('Widgets d\'écran d\'accueil', () {
+    test('bulletin des widgets', () {
+      final r = _report(code: 2, temp: 15);
+      final d = WidgetSnapshot.build(r, TempUnit.celsius, random: Random(1));
+      expect(d['city'], 'Lyon');
+      expect(d['temp'], '15°');
+      expect(d['icon'], 'sun_cloud');
+      expect(d['hours'], hasLength(6));
+      expect((d['hours']! as List).first, containsPair('t', 'MAINT.'));
+      expect(d['days'], hasLength(5));
+      expect((d['days']! as List).first, containsPair('d', 'MER'));
+      expect(d['lat'], 45.75);
+      expect((d['phrase']! as String).length, lessThanOrEqualTo(WidgetSnapshot.maxPhraseLength));
+    });
+
+    test('répliques courtes pour chaque type de temps', () {
+      final p = WidgetSnapshot.shortPhrases();
+      expect(p.keys, containsAll(['sunny', 'cloudy', 'rain', 'snow', 'storm', 'night', 'cold']));
+      for (final lines in p.values) {
+        expect(lines, isNotEmpty);
+        expect(lines.every((l) => l.length <= WidgetSnapshot.maxPhraseLength), isTrue);
+      }
+    });
+
+    test('noms des icônes = fichiers wx_*.png', () {
+      expect(WidgetSnapshot.iconKey(WeatherIconType.moonCloud), 'moon_cloud');
+      expect(WidgetSnapshot.kindKey(WeatherMapping.of(0, temperature: 2), 2), 'cold');
+      expect(WidgetSnapshot.kindKey(WeatherMapping.of(95, temperature: 20), 20), 'storm');
     });
   });
 

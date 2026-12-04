@@ -30,6 +30,86 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
+        <!-- Widgets d'écran d'accueil : 7 formes, mises à jour par l'appli et toutes les heures -->
+        <receiver
+            android:name=".widget.MiniWidget"
+            android:exported="false"
+            android:label="@string/widget_name_mini">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_mini" />
+        </receiver>
+        <receiver
+            android:name=".widget.RoundWidget"
+            android:exported="false"
+            android:label="@string/widget_name_round">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_round" />
+        </receiver>
+        <receiver
+            android:name=".widget.SquareWidget"
+            android:exported="false"
+            android:label="@string/widget_name_square">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_square" />
+        </receiver>
+        <receiver
+            android:name=".widget.BannerWidget"
+            android:exported="false"
+            android:label="@string/widget_name_banner">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_banner" />
+        </receiver>
+        <receiver
+            android:name=".widget.HoursWidget"
+            android:exported="false"
+            android:label="@string/widget_name_hours">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_hours" />
+        </receiver>
+        <receiver
+            android:name=".widget.WeekWidget"
+            android:exported="false"
+            android:label="@string/widget_name_week">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_week" />
+        </receiver>
+        <receiver
+            android:name=".widget.TobooWidget"
+            android:exported="false"
+            android:label="@string/widget_name_toboo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_toboo" />
+        </receiver>
+
         <!-- Ne pas supprimer : utilisé par Flutter pour GeneratedPluginRegistrant -->
         <meta-data
             android:name="flutterEmbedding"

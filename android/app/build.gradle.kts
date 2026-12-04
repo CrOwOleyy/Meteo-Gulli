@@ -62,3 +62,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Rafraîchissement horaire des widgets d'écran d'accueil
+    implementation("androidx.work:work-runtime:2.12.0")
+}

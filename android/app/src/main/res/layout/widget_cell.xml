@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Case d'une heure ou d'un jour (ajoutée par le code) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_margin="2dp"
+    android:layout_weight="1"
+    android:background="@drawable/bg_cell"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
+
+    <TextView
+        android:id="@+id/cell_top"
+        style="@style/WidgetText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-black"
+        android:text="14H"
+        android:textSize="10sp" />
+
+    <ImageView
+        android:id="@+id/cell_icon"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:contentDescription="@null"
+        android:src="@drawable/wx_sun" />
+
+    <TextView
+        android:id="@+id/cell_bottom"
+        style="@style/WidgetTemp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="21°"
+        android:textSize="12sp" />
+</LinearLayout>
